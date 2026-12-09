@@ -10,7 +10,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: n60-pro-237-daed-${{github.ref}}
@@ -124,6 +124,24 @@ jobs:
           name: N60-PRO-237-DAED-${{inputs.TEST && 'config' || 'firmware'}}-${{github.run_number}}
           path: output/
           if-no-files-found: error
+
+      - name: Publish Release
+        if: inputs.TEST != true
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          GH_REPO: ${{github.repository}}
+        run: |
+          TAG="N60-PRO-237-DAED-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cat > release-notes.md <<EOF
+          磊科 N60 Pro 原版（512MB RAM / 128MB NAND）：237 高功率无线配置 + daed，不含 iStore。
+
+          包含固件、SHA256 校验和、软件包 manifest、最终配置和源码提交记录。
+          编译与产物检查已通过；尚未实机验证，刷写前须核对 U-Boot 和分区布局。
+
+          构建记录：https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          EOF
+          gh release create "$TAG" output/* --target "$GITHUB_SHA" \
+            --title "$TAG" --notes-file release-notes.md --latest=false
 
       - name: Upload Failure Diagnostics
         if: failure()
