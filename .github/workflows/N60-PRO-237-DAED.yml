@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: MIT
+name: N60-PRO-237-DAED
+
+on:
+  workflow_dispatch:
+    inputs:
+      TEST:
+        description: '仅生成并校验配置，不编译固件。'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n60-pro-237-daed-${{github.ref}}
+  cancel-in-progress: false
+
+env:
+  WRT_REPO: https://github.com/padavanonly/immortalwrt-mt798x-24.10.git
+  WRT_BRANCH: openwrt-24.10-6.6
+  CCACHE_MAXSIZE: 2G
+  CCACHE_COMPRESS: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang llvm lld flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3 python3-setuptools python3-pyelftools rsync swig unzip zlib1g-dev file wget curl libelf-dev libzstd-dev dwarves subversion autoconf automake libtool pkgconf cmake cpio ninja-build ccache
+
+      - name: Clone 237 Source
+        run: |
+          git clone --depth 1 --branch "$WRT_BRANCH" "$WRT_REPO" wrt
+          mkdir -p output
+          git -C wrt rev-parse HEAD > output/source-revisions.txt
+          df -h .
+
+      - name: Restore Download and Compiler Caches
+        if: inputs.TEST != true
+        uses: actions/cache@v4
+        with:
+          path: |
+            wrt/dl
+            wrt/.ccache
+          key: n60-pro-237-daed-v1-${{runner.os}}-${{github.run_id}}-${{github.run_attempt}}
+          restore-keys: n60-pro-237-daed-v1-${{runner.os}}-
+
+      - name: Update Feeds
+        working-directory: wrt
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          for feed in feeds/*; do
+            if [[ -e "$feed/.git" ]]; then
+              printf '%s ' "$feed" >> ../output/source-revisions.txt
+              git -C "$feed" rev-parse HEAD >> ../output/source-revisions.txt
+            fi
+          done
+
+      - name: Configure High Power and daed
+        working-directory: wrt
+        run: |
+          python3 ../Scripts/N60-Pro-237.py ../Config/N60-PRO-237-DAED.txt
+          make defconfig
+          cp .config ../output/full.config
+          ./scripts/diffconfig.sh > ../output/diff.config
+          python3 ../Scripts/N60-Pro-237.py --check
+
+      - name: Download Sources
+        if: inputs.TEST != true
+        working-directory: wrt
+        run: make download -j8
+
+      - name: Build Firmware
+        if: inputs.TEST != true
+        working-directory: wrt
+        run: |
+          set -o pipefail
+          make -j2 V=s 2>&1 | tee ../build.log
+
+      - name: Collect and Verify Firmware
+        if: inputs.TEST != true
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import shutil
+          root = Path('wrt/bin/targets/mediatek/filogic')
+          images = list(root.glob('*netcore_n60-pro*squashfs-sysupgrade.bin'))
+          if len(images) != 1:
+              raise SystemExit(f'Expected one N60 Pro sysupgrade.bin, found {len(images)}')
+          manifests = list(root.glob('*.manifest'))
+          if len(manifests) != 1:
+              raise SystemExit('Expected one single-device manifest')
+          packages = {line.split()[0] for line in manifests[0].read_text().splitlines() if line.strip()}
+          required = {'daed', 'luci-app-daed', 'daed-geoip', 'daed-geosite', 'kmod-mt_wifi'}
+          forbidden = {'luci-app-store', 'luci-app-quickstart', 'dockerd', 'luci-app-dockerman',
+                       'luci-app-openclash', 'luci-app-passwall', 'luci-app-passwall2',
+                       'luci-app-homeproxy', 'luci-app-nikki', 'kmod-mt7915e'}
+          if required - packages or forbidden & packages:
+              raise SystemExit(f'Manifest mismatch: missing={required-packages}, unexpected={forbidden&packages}')
+          image = images[0]
+          # Conservative guard, not a substitute for checking the actual UBI layout.
+          if image.stat().st_size > 96 * 1024 * 1024:
+              raise SystemExit('Image exceeds conservative 96MiB budget for 128MB NAND')
+          destination = Path('output/netcore-n60-pro-237-daed-squashfs-sysupgrade.bin')
+          shutil.copy2(image, destination)
+          shutil.copy2(manifests[0], 'output/firmware.manifest')
+          Path('output/SHA256SUMS').write_text(f'{hashlib.sha256(destination.read_bytes()).hexdigest()}  {destination.name}\n')
+          PY
+
+      - name: Upload Firmware or Test Configuration
+        uses: actions/upload-artifact@v4
+        with:
+          name: N60-PRO-237-DAED-${{inputs.TEST && 'config' || 'firmware'}}-${{github.run_number}}
+          path: output/
+          if-no-files-found: error
+
+      - name: Upload Failure Diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: N60-PRO-237-DAED-diagnostics-${{github.run_number}}
+          path: |
+            build.log
+            output/
+            wrt/logs/
+          if-no-files-found: ignore

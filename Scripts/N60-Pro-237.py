@@ -1,0 +1,59 @@
+"""Prepare and validate the dedicated 237/daed configuration.
+
+Run from the firmware source directory with a seed path, or --check after
+make defconfig. Preserve upstream radio options without its application set.
+"""
+from pathlib import Path
+import re
+import sys
+
+REQUIRED = (
+    'TARGET_mediatek_filogic_DEVICE_netcore_n60-pro', 'CCACHE', 'DEVEL',
+    'PACKAGE_luci-app-daed', 'PACKAGE_daed', 'PACKAGE_daed-geoip',
+    'PACKAGE_daed-geosite', 'PACKAGE_kmod-mt_wifi', 'PACKAGE_kmod-conninfra',
+    'PACKAGE_luci-app-mtwifi-cfg', 'KERNEL_DEBUG_INFO',
+    'KERNEL_DEBUG_INFO_BTF', 'KERNEL_CGROUPS', 'KERNEL_CGROUP_BPF',
+    'KERNEL_BPF_EVENTS', 'KERNEL_XDP_SOCKETS', 'BPF_TOOLCHAIN_HOST',
+    'PACKAGE_kmod-sched-bpf', 'PACKAGE_kmod-xdp-sockets-diag',
+    'MTK_FIRST_IF_IPAILNA', 'MTK_FIRST_IF_EEPROM_FLASH',
+)
+FORBIDDEN = (
+    'luci-app-store', 'luci-app-quickstart', 'dockerd', 'luci-app-dockerman',
+    'luci-app-openclash', 'luci-app-passwall', 'luci-app-passwall2',
+    'luci-app-homeproxy', 'luci-app-nikki', 'kmod-mt7915e',
+)
+
+
+def parse(text):
+    values = {}
+    for line in text.splitlines():
+        match = re.fullmatch(r'CONFIG_([^=]+)=(.*)', line.strip())
+        if match:
+            values[match[1]] = match[2]
+        else:
+            match = re.fullmatch(r'# CONFIG_(\S+) is not set', line.strip())
+            if match:
+                values[match[1]] = 'n'
+    return values
+
+
+if sys.argv[1] == '--check':
+    values = parse(Path('.config').read_text())
+    errors = [f'{key} must be y' for key in REQUIRED if values.get(key) != 'y']
+    errors += [f'Unexpected package: {name}' for name in FORBIDDEN
+               if values.get(f'PACKAGE_{name}') in ('y', 'm')]
+    if errors:
+        sys.exit('\n'.join(errors))
+    print('N60 Pro target, radio, daed/BTF and package checks passed')
+else:
+    profile = Path('defconfig/mt7975-ipailna-high-power_dae.config')
+    values = parse(profile.read_text())
+    radio = {key: value for key, value in values.items()
+             if key.startswith(('MTK_', 'CONNINFRA_', 'WARP_', 'WED_', 'first_card'))}
+    if radio.get('MTK_FIRST_IF_IPAILNA') != 'y':
+        sys.exit('Upstream high-power profile changed; review it before building')
+    radio.update(parse(Path(sys.argv[1]).read_text()))
+    Path('.config').write_text('\n'.join(
+        f'# CONFIG_{key} is not set' if value == 'n' else f'CONFIG_{key}={value}'
+        for key, value in radio.items()
+    ) + '\n')

@@ -23,6 +23,19 @@ GitHub Actions 每 3 天北京时间 05:15 检查上游分支的最新提交：
 
 也可以在 Actions 页面手动运行 `N60-PRO`。默认启用 `FORCE`，可在上游没有变化时强制重新构建；启用 `TEST` 时只生成 Nikki、HomeProxy、dae 三份最终配置文件，不编译固件。
 
+## 237 高功率 + daed 精简版（原版 128MB NAND）
+
+新增独立工作流 [`N60-PRO-237-DAED`](.github/workflows/N60-PRO-237-DAED.yml)，在 Actions 页面手动运行；勾选 `TEST` 只生成并检查配置。
+
+- 源码：`padavanonly/immortalwrt-mt798x-24.10`，分支 `openwrt-24.10-6.6`。
+- 配置：[`Config/N60-PRO-237-DAED.txt`](Config/N60-PRO-237-DAED.txt)。无线参数从上游 `mt7975-ipailna-high-power_dae.config` 提取，使用 N60 Pro 原有设备树与分区定义。
+- 功能：基础路由、LuCI、MTK 高功率无线配置、daed 和 GeoIP/GeoSite；不带 iStore、Docker 或其他代理应用。保留闭源无线驱动依赖的 HNAT/WARP 模块；硬件加速与 eBPF 分流的兼容性需要实机验证。
+- 使用 24.10 feeds 的 daed；在 `make defconfig` 后检查目标设备、驱动、BTF/eBPF 及禁止包，构建后再次核对 manifest。镜像超过保守的 96MiB 预算会失败，该限制不代表实际分区可用容量。
+- 成功产物位于 Actions 的 `N60-PRO-237-DAED-firmware-*` artifact，包含镜像、校验和、manifest、最终配置及源码/feeds 提交记录；不自动发布 Release。缓存使用独立的下载包及 ccache 命名空间。
+- 本工作流使用上游默认网络设置，不套用其他变体的地址、主题和 Wi-Fi 设置。首次通过有线连接配置管理密码与无线网络。
+
+这是待云编译和实机验证的构建配置。目标为 512MB RAM / 128MB NAND 原版；刷写前仍需确认当前 U-Boot 与源码分区布局匹配。不要将其他工作流生成的 `.itb` 与此处的 `.bin` 镜像互换使用。源码和 feeds 跟随分支更新，每次记录实际提交，但未锁定全部版本。
+
 ## AI 选择性同步 Scripts
 
 `Scripts-Sync` 每天北京时间 04:00 检查 CI 上游，仅分析 `Scripts/` 目录的变化。其他设备配置、工作流和仓库文件不会进入 AI 候选列表。
