@@ -4,8 +4,10 @@ set -euo pipefail
 # A wrong dependency name only fails at image assembly, after a full build.
 # Run after make defconfig, when the package metadata exists.
 check_deps() {
-    local metadata dep missing=0
-    metadata=$(cat wrt/tmp/.packageinfo wrt/tmp/info/.packageinfo-* 2>/dev/null || true)
+    local root metadata dep missing=0
+    # Run from any directory: locate the repository from this script.
+    root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+    metadata=$(cat "$root"/wrt/tmp/.packageinfo "$root"/wrt/tmp/info/.packageinfo-* 2>/dev/null || true)
     if [[ -z $metadata ]]; then
         echo 'No package metadata yet; run this check after make defconfig' >&2
         return 1
@@ -15,7 +17,7 @@ check_deps() {
             echo "Unknown package dependency '$dep' in Scripts/dae-doona/Makefile" >&2
             missing=1
         fi
-    done < <(grep -hoE '^[[:space:]]+DEPENDS:=[^#]*' Scripts/dae-doona/Makefile |
+    done < <(grep -hoE '^[[:space:]]+DEPENDS:=[^#]*' "$root/Scripts/dae-doona/Makefile" |
         tr ' ' '\n' | sed -n 's/^+\([A-Za-z0-9._-]*\).*/\1/p' | sort -u)
     [[ $missing -eq 0 ]] || return 1
     echo 'All dae-doona package dependencies exist'
