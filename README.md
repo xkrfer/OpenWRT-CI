@@ -36,6 +36,19 @@ GitHub Actions 每 3 天北京时间 05:15 检查上游分支的最新提交：
 
 这是待云编译和实机验证的构建配置。目标为 512MB RAM / 128MB NAND 原版；刷写前仍需确认当前 U-Boot 与源码分区布局匹配。不要将其他工作流生成的 `.itb` 与此处的 `.bin` 镜像互换使用。源码和 feeds 跟随分支更新，每次记录实际提交，但未锁定全部版本。
 
+## 237 高功率 + dae + doona（个人 fork）
+
+独立工作流 [`N60-PRO-237-DAE-DOONA`](.github/workflows/N60-PRO-237-DAE-DOONA.yml) 在 Actions 页面手动运行。`TEST` 只生成并检查固件配置，不编译应用，也不验证运行时 API。
+
+- 每次拉取 [`xkrfer/dae`](https://github.com/xkrfer/dae) 与 [`xkrfer/doona`](https://github.com/xkrfer/doona) 的 `main` 最新提交；拉取后不再更新，本次实际 SHA 会写入 Release 描述（附提交链接）、软件包版本和 `source-revisions.txt`。
+- dae 使用其 `go.mod` 指定的 Go 版本和上游 Makefile 编译静态 ARM64 程序，再作为 OpenWrt 软件包集成，不使用 feeds 中的旧 dae/Go 编译它。doona 使用 Node.js 24 和源码声明的 pnpm 版本构建标准版；不需要提前发布 fork Release，路由器也不安装 Node.js。
+- 复用 daed 精简版的设备/无线种子，通过 `Scripts/N60-Pro-237.py --dae-doona` 替换应用集合。新变体不包含 daed 或 LuCI 的 dae 配置编辑器，配置统一由 doona 管理。
+- 首次开机启动 dae，生成设备独立 token。访问 `http://路由器LAN地址:9527/ui/`，通过 SSH 查看 `/etc/dae/api.dae` 中的 token 登录。沿用默认防火墙，不添加 WAN 放行规则；API 监听 IPv4。
+- 默认规则全部直连。在面板中添加节点、订阅、分组和代理规则后才会代理。六个配置模块放在 `/etc/dae/config.d/`，`/etc/dae/` 纳入升级备份；更改 API 设置后用 `/etc/init.d/dae restart` 重启。
+- 不安装可选字体。完整构建会通过 QEMU 运行 ARM64 dae 的配置校验，再检查最终 manifest 中两个 fork 的 SHA 和镜像大小。成功后发布 `N60-PRO-237-DAE-DOONA-运行ID-尝试次数` Release。
+
+本变体仍待云编译和实机验证，沿用上述原版设备与 96MiB 镜像预算约束。main 更新可能改变工具链或 API 要求，失败时检查 applications.log 和固件构建日志。
+
 ## AI 选择性同步 Scripts
 
 `Scripts-Sync` 每天北京时间 04:00 检查 CI 上游，仅分析 `Scripts/` 目录的变化。其他设备配置、工作流和仓库文件不会进入 AI 候选列表。

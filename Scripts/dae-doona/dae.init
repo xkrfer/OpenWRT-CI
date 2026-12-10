@@ -1,0 +1,32 @@
+#!/bin/sh /etc/rc.common
+USE_PROCD=1
+START=99
+STOP=10
+
+start_service() {
+    # Generate a per-device credential on first boot, never in a public image.
+    if [ ! -e /etc/dae/api.dae ]; then
+        umask 077
+        local token
+        token=$(hexdump -v -n 32 -e '1/1 "%02x"' /dev/urandom) || return 1
+        [ ${#token} -eq 64 ] || return 1
+        cat > /etc/dae/api.dae.tmp <<EOF
+api {
+    enabled: true
+    listen: '0.0.0.0:9527'
+    secret: '$token'
+    ui: '/usr/share/doona'
+    config_write: true
+}
+EOF
+        mv /etc/dae/api.dae.tmp /etc/dae/api.dae
+    fi
+    /usr/bin/dae validate -c /etc/dae/config.dae || return 1
+    procd_open_instance
+    procd_set_param command /usr/bin/dae run -c /etc/dae/config.dae
+    procd_set_param respawn
+    procd_set_param stdout 1
+    procd_set_param stderr 1
+    procd_set_param limits nofile="65536 65536"
+    procd_close_instance
+}

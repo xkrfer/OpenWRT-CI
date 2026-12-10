@@ -1,0 +1,13 @@
+dns {
+    upstream {
+        alidns: 'udp://223.5.5.5:53'
+    }
+    routing {
+        request {
+            fallback: alidns
+        }
+        response {
+            fallback: accept
+        }
+    }
+}

@@ -7,6 +7,10 @@ from pathlib import Path
 import re
 import sys
 
+VARIANT = 'dae-doona' if '--dae-doona' in sys.argv else 'daed'
+if VARIANT == 'dae-doona':
+    sys.argv.remove('--dae-doona')
+
 REQUIRED = (
     'TARGET_mediatek_filogic_DEVICE_netcore_n60-pro', 'CCACHE', 'DEVEL',
     'PACKAGE_luci-app-daed', 'PACKAGE_daed', 'PACKAGE_daed-geoip',
@@ -22,6 +26,12 @@ FORBIDDEN = (
     'luci-app-openclash', 'luci-app-passwall', 'luci-app-passwall2',
     'luci-app-homeproxy', 'luci-app-nikki', 'kmod-mt7915e',
 )
+
+
+if VARIANT == 'dae-doona':
+    REQUIRED = tuple(key.replace('daed', 'dae') for key in REQUIRED
+                     if key != 'PACKAGE_luci-app-daed') + ('PACKAGE_doona',)
+    FORBIDDEN += ('daed', 'luci-app-daed', 'luci-app-dae')
 
 
 def parse(text):
@@ -44,7 +54,7 @@ if sys.argv[1] == '--check':
                if values.get(f'PACKAGE_{name}') in ('y', 'm')]
     if errors:
         sys.exit('\n'.join(errors))
-    print('N60 Pro target, radio, daed/BTF and package checks passed')
+    print(f'N60 Pro target, radio, {VARIANT}/BTF and package checks passed')
 else:
     profile = Path('defconfig/mt7975-ipailna-high-power_dae.config')
     values = parse(profile.read_text())
@@ -53,6 +63,11 @@ else:
     if radio.get('MTK_FIRST_IF_IPAILNA') != 'y':
         sys.exit('Upstream high-power profile changed; review it before building')
     radio.update(parse(Path(sys.argv[1]).read_text()))
+    if VARIANT == 'dae-doona':
+        for name in ('daed', 'daed-geoip', 'daed-geosite', 'luci-app-daed', 'luci-app-dae'):
+            radio[f'PACKAGE_{name}'] = 'n'
+        for name in ('dae', 'dae-geoip', 'dae-geosite', 'doona'):
+            radio[f'PACKAGE_{name}'] = 'y'
     Path('.config').write_text('\n'.join(
         f'# CONFIG_{key} is not set' if value == 'n' else f'CONFIG_{key}={value}'
         for key, value in radio.items()

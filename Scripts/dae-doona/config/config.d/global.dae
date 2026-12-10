@@ -1,0 +1,6 @@
+global {
+    lan_interface: br-lan
+    wan_interface: auto
+    log_level: info
+    auto_config_kernel_parameter: true
+}
