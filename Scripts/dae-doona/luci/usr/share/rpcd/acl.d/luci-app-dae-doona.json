@@ -1,0 +1,21 @@
+{
+  "luci-app-dae-doona": {
+    "description": "Control dae and open doona",
+    "read": {
+      "uci": [ "dae" ],
+      "ubus": {
+        "service": [ "list" ],
+        "network.interface.lan": [ "status" ],
+        "file": [ "read", "exec" ]
+      },
+      "file": {
+        "/etc/dae/api.dae": [ "read" ],
+        "/usr/libexec/dae-doona-log": [ "exec" ]
+      }
+    },
+    "write": {
+      "uci": [ "dae" ],
+      "ubus": { "rc": [ "init" ] }
+    }
+  }
+}

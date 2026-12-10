@@ -30,7 +30,7 @@ FORBIDDEN = (
 
 if VARIANT == 'dae-doona':
     REQUIRED = tuple(key.replace('daed', 'dae') for key in REQUIRED
-                     if key != 'PACKAGE_luci-app-daed') + ('PACKAGE_doona',)
+                     if key != 'PACKAGE_luci-app-daed') + ('PACKAGE_doona', 'PACKAGE_luci-app-dae-doona')
     FORBIDDEN += ('daed', 'luci-app-daed', 'luci-app-dae')
 
 
@@ -66,7 +66,7 @@ else:
     if VARIANT == 'dae-doona':
         for name in ('daed', 'daed-geoip', 'daed-geosite', 'luci-app-daed', 'luci-app-dae'):
             radio[f'PACKAGE_{name}'] = 'n'
-        for name in ('dae', 'dae-geoip', 'dae-geosite', 'doona'):
+        for name in ('dae', 'dae-geoip', 'dae-geosite', 'doona', 'luci-app-dae-doona'):
             radio[f'PACKAGE_{name}'] = 'y'
     Path('.config').write_text('\n'.join(
         f'# CONFIG_{key} is not set' if value == 'n' else f'CONFIG_{key}={value}'

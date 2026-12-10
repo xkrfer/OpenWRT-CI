@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=dae-doona-fork
 include $(CURDIR)/versions.mk
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=AGPL-3.0-only
 PKG_FLAGS:=nonshared
 
@@ -22,6 +22,15 @@ define Package/doona
   VERSION:=$(DOONA_VERSION)
   PKGARCH:=all
   DEPENDS:=+dae
+endef
+
+define Package/luci-app-dae-doona
+  SECTION:=luci
+  CATEGORY:=LuCI
+  SUBMENU:=3. Applications
+  TITLE:=LuCI service controls for dae and doona
+  PKGARCH:=all
+  DEPENDS:=+dae +doona +luci-base +rpcd-mod-rc +rpcd-mod-file
 endef
 
 define Package/dae-geoip
@@ -48,6 +57,7 @@ endef
 
 define Package/dae/conffiles
 /etc/dae/
+/etc/config/dae
 endef
 
 define Package/dae/install
@@ -55,6 +65,8 @@ define Package/dae/install
 	$(INSTALL_DIR) $(1)/usr/bin $(1)/etc/init.d $(1)/etc/dae/config.d $(1)/usr/share/doc/dae
 	$(INSTALL_BIN) $(CURDIR)/artifacts/dae $(1)/usr/bin/dae
 	$(INSTALL_BIN) $(CURDIR)/dae.init $(1)/etc/init.d/dae
+	$(INSTALL_DIR) $(1)/etc/config
+	$(INSTALL_CONF) $(CURDIR)/dae.config $(1)/etc/config/dae
 	$(CP) $(CURDIR)/config/* $(1)/etc/dae/
 	chmod 700 $(1)/etc/dae $(1)/etc/dae/config.d
 	chmod 600 $(1)/etc/dae/config.dae $(1)/etc/dae/config.d/*
@@ -65,6 +77,12 @@ define Package/doona/install
 	test -s $(CURDIR)/artifacts/doona/index.html
 	$(INSTALL_DIR) $(1)/usr/share/doona
 	$(CP) $(CURDIR)/artifacts/doona/. $(1)/usr/share/doona/
+endef
+
+define Package/luci-app-dae-doona/install
+	$(CP) $(CURDIR)/luci/. $(1)/
+	$(INSTALL_DIR) $(1)/usr/libexec
+	$(INSTALL_BIN) $(CURDIR)/dae-doona-log $(1)/usr/libexec/dae-doona-log
 endef
 
 define Package/dae-geoip/install
@@ -79,5 +97,6 @@ endef
 
 $(eval $(call BuildPackage,dae))
 $(eval $(call BuildPackage,doona))
+$(eval $(call BuildPackage,luci-app-dae-doona))
 $(eval $(call BuildPackage,dae-geoip))
 $(eval $(call BuildPackage,dae-geosite))

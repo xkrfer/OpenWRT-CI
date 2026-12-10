@@ -1,0 +1,8 @@
+{
+  "admin/services/dae-doona": {
+    "title": "dae",
+    "order": 60,
+    "action": { "type": "view", "path": "dae-doona/control" },
+    "depends": { "acl": [ "luci-app-dae-doona" ], "uci": { "dae": true } }
+  }
+}

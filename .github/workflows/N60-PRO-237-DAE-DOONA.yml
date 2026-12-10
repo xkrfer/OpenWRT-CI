@@ -32,6 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check LuCI Service Controls
+        run: node --test Scripts/tests/dae-doona.test.cjs
+
       - name: Install Build Dependencies
         run: |
           sudo apt-get update
@@ -148,7 +151,7 @@ jobs:
           if len(images) != 1 or len(manifests) != 1:
               raise SystemExit('Expected one N60 Pro image and single-device manifest')
           packages = dict(line.split(' - ', 1) for line in manifests[0].read_text().splitlines() if line.strip())
-          required = {'dae', 'doona', 'dae-geoip', 'dae-geosite', 'kmod-mt_wifi'}
+          required = {'dae', 'doona', 'luci-app-dae-doona', 'dae-geoip', 'dae-geosite', 'kmod-mt_wifi'}
           forbidden = {'daed', 'luci-app-daed', 'luci-app-dae', 'luci-app-store',
                        'luci-app-quickstart', 'dockerd', 'luci-app-dockerman',
                        'luci-app-openclash', 'luci-app-passwall', 'luci-app-passwall2',
@@ -191,7 +194,8 @@ jobs:
           - 固件底座：[${WRT_SHA}](https://github.com/padavanonly/immortalwrt-mt798x-24.10/commit/${WRT_SHA})
           - CI 配置：[${GITHUB_SHA}](https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA})
 
-          面板：http://路由器LAN地址:9527/ui/ 。首次启动生成独立 token，通过 SSH 查看 /etc/dae/api.dae。
+          默认不启动。在 LuCI「服务 → dae」启动/停止/重启、设置开机启动，并打开 doona、查看登录 token。
+          面板：http://路由器LAN地址:9527/ui/ 。首次手动启动生成独立 token。
           默认直连；在面板中配置节点、订阅和代理规则后启用代理分流。未附加字体包。
           编译与产物检查已通过，尚未实机验证。刷写前核对 U-Boot 和分区布局。
 

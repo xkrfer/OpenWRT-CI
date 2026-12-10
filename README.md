@@ -43,7 +43,9 @@ GitHub Actions 每 3 天北京时间 05:15 检查上游分支的最新提交：
 - 每次拉取 [`xkrfer/dae`](https://github.com/xkrfer/dae) 与 [`xkrfer/doona`](https://github.com/xkrfer/doona) 的 `main` 最新提交；拉取后不再更新，本次实际 SHA 会写入 Release 描述（附提交链接）、软件包版本和 `source-revisions.txt`。
 - dae 使用其 `go.mod` 指定的 Go 版本和上游 Makefile 编译静态 ARM64 程序，再作为 OpenWrt 软件包集成，不使用 feeds 中的旧 dae/Go 编译它。doona 使用 Node.js 24 和源码声明的 pnpm 版本构建标准版；不需要提前发布 fork Release，路由器也不安装 Node.js。
 - 复用 daed 精简版的设备/无线种子，通过 `Scripts/N60-Pro-237.py --dae-doona` 替换应用集合。新变体不包含 daed 或 LuCI 的 dae 配置编辑器，配置统一由 doona 管理。
-- 首次开机启动 dae，生成设备独立 token。访问 `http://路由器LAN地址:9527/ui/`，通过 SSH 查看 `/etc/dae/api.dae` 中的 token 登录。沿用默认防火墙，不添加 WAN 放行规则；API 监听 IPv4。
+- 默认不启动 dae。在 LuCI「服务 → dae」查看状态、启动/停止/重启、设置开机启动、打开 doona 和查看 token。首次手动启动才生成设备独立 token。开机启动设置保存于 `/etc/config/dae`，与手动启停独立，并保留到升级备份中。底层 rc.d 链接保持启用，由 init 的 `boot()` 检查 UCI 开关。
+- doona 默认地址为 `http://路由器LAN地址:9527/ui/`，仅在 dae 运行时可访问。也可通过 SSH 查看 `/etc/dae/api.dae` 中的 token。沿用默认防火墙，不添加 WAN 放行规则；API 监听 IPv4。
+- LuCI 页面提供「运行日志」及刷新按钮，显示系统日志中最近 200 行 dae 记录，包含配置校验失败信息和 procd 收集的运行输出。日志位于内存，重启后不保留。
 - 默认规则全部直连。在面板中添加节点、订阅、分组和代理规则后才会代理。六个配置模块放在 `/etc/dae/config.d/`，`/etc/dae/` 纳入升级备份；更改 API 设置后用 `/etc/init.d/dae restart` 重启。
 - 不安装可选字体。完整构建会通过 QEMU 运行 ARM64 dae 的配置校验，再检查最终 manifest 中两个 fork 的 SHA 和镜像大小。成功后发布 `N60-PRO-237-DAE-DOONA-运行ID-尝试次数` Release。
 
