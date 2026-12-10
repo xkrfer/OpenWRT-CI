@@ -113,6 +113,7 @@ jobs:
           cp .config ../output/full.config
           ./scripts/diffconfig.sh > ../output/diff.config
           python3 ../Scripts/N60-Pro-237.py --check --dae-doona
+          bash ../Scripts/Build-Dae-Doona.sh --check-deps
 
       - name: Compile Forks and Validate Default Configuration
         if: inputs.TEST != true

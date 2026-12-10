@@ -1,6 +1,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# A wrong dependency name only fails at image assembly, after a full build.
+# Run after make defconfig, when the package metadata exists.
+check_deps() {
+    local metadata dep missing=0
+    metadata=$(cat wrt/tmp/.packageinfo wrt/tmp/info/.packageinfo-* 2>/dev/null || true)
+    if [[ -z $metadata ]]; then
+        echo 'No package metadata yet; run this check after make defconfig' >&2
+        return 1
+    fi
+    while read -r dep; do
+        if ! grep -qxF "Package: $dep" <<<"$metadata"; then
+            echo "Unknown package dependency '$dep' in Scripts/dae-doona/Makefile" >&2
+            missing=1
+        fi
+    done < <(grep -hoE '^[[:space:]]+DEPENDS:=[^#]*' Scripts/dae-doona/Makefile |
+        tr ' ' '\n' | sed -n 's/^+\([A-Za-z0-9._-]*\).*/\1/p' | sort -u)
+    [[ $missing -eq 0 ]] || return 1
+    echo 'All dae-doona package dependencies exist'
+}
+
+case ${1:-} in
+--check-deps) check_deps; exit ;;
+esac
+
 # Run from the CI repository root, after cloning both main branches once.
 DEST="$PWD/wrt/package/dae-doona-fork"
 mkdir -p "$DEST/artifacts/doona"

@@ -30,7 +30,7 @@ define Package/luci-app-dae-doona
   SUBMENU:=3. Applications
   TITLE:=LuCI service controls for dae and doona
   PKGARCH:=all
-  DEPENDS:=+dae +doona +luci-base +rpcd-mod-rc +rpcd-mod-file
+  DEPENDS:=+dae +doona +luci-base +rpcd-mod-file
 endef
 
 define Package/dae-geoip
