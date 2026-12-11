@@ -36,7 +36,7 @@ else:
     REQUIRED = tuple(key for key in REQUIRED if not (
         'daed' in key or key.startswith(('KERNEL_', 'BPF_TOOLCHAIN_'))
         or key in ('PACKAGE_kmod-sched-bpf', 'PACKAGE_kmod-xdp-sockets-diag')
-    )) + ('PACKAGE_nikki', 'PACKAGE_luci-app-nikki', 'PACKAGE_mihomo',
+    )) + ('PACKAGE_nikki', 'PACKAGE_luci-app-nikki', 'PACKAGE_mihomo-meta',
           'PACKAGE_luci-theme-maofan')
     FORBIDDEN = tuple(name for name in FORBIDDEN if name != 'luci-app-nikki') + (
         'dae', 'daed', 'dae-geoip', 'dae-geosite', 'daed-geoip', 'daed-geosite',

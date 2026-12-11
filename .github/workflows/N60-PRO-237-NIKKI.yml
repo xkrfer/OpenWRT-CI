@@ -114,7 +114,7 @@ jobs:
           if len(manifests) != 1:
               raise SystemExit('Expected one single-device manifest')
           packages = {line.split()[0] for line in manifests[0].read_text().splitlines() if line.strip()}
-          required = {'nikki', 'luci-app-nikki', 'mihomo', 'kmod-mt_wifi', 'luci-theme-maofan'}
+          required = {'nikki', 'luci-app-nikki', 'mihomo-meta', 'kmod-mt_wifi', 'luci-theme-maofan'}
           forbidden = {'luci-app-store', 'luci-app-quickstart', 'dockerd', 'luci-app-dockerman',
                        'luci-app-openclash', 'luci-app-passwall', 'luci-app-passwall2',
                        'luci-app-homeproxy', 'kmod-mt7915e', 'dae', 'daed',
