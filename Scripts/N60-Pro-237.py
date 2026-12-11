@@ -1,4 +1,4 @@
-"""Prepare and validate the dedicated 237/daed configuration.
+"""Prepare and validate the dedicated 237 proxy configurations.
 
 Run from the firmware source directory with a seed path, or --check after
 make defconfig. Preserve upstream radio options without its application set.
@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-VARIANT = 'dae-doona' if '--dae-doona' in sys.argv else 'daed'
+VARIANT = 'dae-doona' if '--dae-doona' in sys.argv else 'nikki'
 if VARIANT == 'dae-doona':
     sys.argv.remove('--dae-doona')
 
@@ -30,8 +30,18 @@ FORBIDDEN = (
 
 if VARIANT == 'dae-doona':
     REQUIRED = tuple(key.replace('daed', 'dae') for key in REQUIRED
-                     if key != 'PACKAGE_luci-app-daed') + ('PACKAGE_doona', 'PACKAGE_luci-app-dae-doona')
+                      if key != 'PACKAGE_luci-app-daed') + ('PACKAGE_doona', 'PACKAGE_luci-app-dae-doona')
     FORBIDDEN += ('daed', 'luci-app-daed', 'luci-app-dae')
+else:
+    REQUIRED = tuple(key for key in REQUIRED if not (
+        'daed' in key or key.startswith(('KERNEL_', 'BPF_TOOLCHAIN_'))
+        or key in ('PACKAGE_kmod-sched-bpf', 'PACKAGE_kmod-xdp-sockets-diag')
+    )) + ('PACKAGE_nikki', 'PACKAGE_luci-app-nikki', 'PACKAGE_mihomo',
+          'PACKAGE_luci-theme-maofan')
+    FORBIDDEN = tuple(name for name in FORBIDDEN if name != 'luci-app-nikki') + (
+        'dae', 'daed', 'dae-geoip', 'dae-geosite', 'daed-geoip', 'daed-geosite',
+        'luci-app-dae', 'luci-app-daed', 'doona', 'luci-app-dae-doona',
+    )
 
 
 def parse(text):
@@ -54,7 +64,7 @@ if sys.argv[1] == '--check':
                if values.get(f'PACKAGE_{name}') in ('y', 'm')]
     if errors:
         sys.exit('\n'.join(errors))
-    print(f'N60 Pro target, radio, {VARIANT}/BTF and package checks passed')
+    print(f'N60 Pro target, radio, {VARIANT} and package checks passed')
 else:
     profile = Path('defconfig/mt7975-ipailna-high-power_dae.config')
     values = parse(profile.read_text())

@@ -23,16 +23,16 @@ GitHub Actions 每 3 天北京时间 05:15 检查上游分支的最新提交：
 
 也可以在 Actions 页面手动运行 `N60-PRO`。默认启用 `FORCE`，可在上游没有变化时强制重新构建；启用 `TEST` 时只生成 Nikki、HomeProxy、dae 三份最终配置文件，不编译固件。
 
-## 237 高功率 + daed 精简版（原版 128MB NAND）
+## 237 高功率 + Nikki 精简版（原版 128MB NAND）
 
-新增独立工作流 [`N60-PRO-237-DAED`](.github/workflows/N60-PRO-237-DAED.yml)，在 Actions 页面手动运行；勾选 `TEST` 只生成并检查配置。
+独立工作流 [`N60-PRO-237-NIKKI`](.github/workflows/N60-PRO-237-NIKKI.yml)（原 `N60-PRO-237-DAED`），在 Actions 页面手动运行；勾选 `TEST` 只生成并检查配置。
 
 - 源码：`padavanonly/immortalwrt-mt798x-24.10`，分支 `openwrt-24.10-6.6`。
-- 配置：[`Config/N60-PRO-237-DAED.txt`](Config/N60-PRO-237-DAED.txt)。无线参数从上游 `mt7975-ipailna-high-power_dae.config` 提取，使用 N60 Pro 原有设备树与分区定义。
-- 功能：基础路由、LuCI、MTK 高功率无线配置、daed 和 GeoIP/GeoSite；不带 iStore、Docker 或其他代理应用。保留闭源无线驱动依赖的 HNAT/WARP 模块；硬件加速与 eBPF 分流的兼容性需要实机验证。
-- 使用 24.10 feeds 的 daed；在 `make defconfig` 后检查目标设备、驱动、BTF/eBPF 及禁止包，构建后再次核对 manifest。镜像超过保守的 96MiB 预算会失败，该限制不代表实际分区可用容量。
-- 成功产物位于 Actions 的 `N60-PRO-237-DAED-firmware-*` artifact，并自动发布为 `N60-PRO-237-DAED-运行ID-尝试次数` Release，包含镜像、校验和、manifest、最终配置及源码/feeds 提交记录；`TEST` 模式不发布 Release。缓存使用独立的下载包及 ccache 命名空间。
-- 本工作流使用上游默认网络设置，不套用其他变体的地址、主题和 Wi-Fi 设置。首次通过有线连接配置管理密码与无线网络。
+- 配置：[`Config/N60-PRO-237-NIKKI.txt`](Config/N60-PRO-237-NIKKI.txt)。无线参数从上游 `mt7975-ipailna-high-power_dae.config` 提取，使用 N60 Pro 原有设备树与分区定义。
+- 功能：基础路由、LuCI、MTK 高功率无线配置、Nikki 和 Mihomo；不带 dae/daed、iStore、Docker 或其他代理应用。保留闭源无线驱动依赖的 HNAT/WARP 模块。
+- 使用 `nikkinikki-org/OpenWrt-nikki` 的 `main` feed，并记录实际提交；在 `make defconfig` 后检查目标设备、驱动、Nikki/Mihomo 及禁止包，构建后再次核对 manifest。镜像超过保守的 96MiB 预算会失败，该限制不代表实际分区可用容量。
+- 成功产物位于 Actions 的 `N60-PRO-237-NIKKI-firmware-*` artifact，并自动发布为 `N60-PRO-237-NIKKI-运行ID-尝试次数` Release，包含镜像、校验和、manifest、最终配置及源码/feeds 提交记录；`TEST` 模式不发布 Release。缓存使用独立的下载包及 ccache 命名空间。
+- 默认主题为 [`xkrfer/luci-theme-maofan`](https://github.com/xkrfer/luci-theme-maofan) 的 Maofan，跟随 `main` 并记录实际提交，首次启动自动启用。本工作流使用上游默认网络设置；首次通过有线连接配置管理密码与无线网络。
 
 这是待云编译和实机验证的构建配置。目标为 512MB RAM / 128MB NAND 原版；刷写前仍需确认当前 U-Boot 与源码分区布局匹配。不要将其他工作流生成的 `.itb` 与此处的 `.bin` 镜像互换使用。源码和 feeds 跟随分支更新，每次记录实际提交，但未锁定全部版本。
 
@@ -42,7 +42,7 @@ GitHub Actions 每 3 天北京时间 05:15 检查上游分支的最新提交：
 
 - 每次拉取 [`xkrfer/dae`](https://github.com/xkrfer/dae) 与 [`xkrfer/doona`](https://github.com/xkrfer/doona) 的 `main` 最新提交；拉取后不再更新，本次实际 SHA 会写入 Release 描述（附提交链接）、软件包版本和 `source-revisions.txt`。
 - dae 使用其 `go.mod` 指定的 Go 版本和上游 Makefile 编译静态 ARM64 程序，再作为 OpenWrt 软件包集成，不使用 feeds 中的旧 dae/Go 编译它。doona 使用 Node.js 24 和源码声明的 pnpm 版本构建标准版；不需要提前发布 fork Release，路由器也不安装 Node.js。
-- 复用 daed 精简版的设备/无线种子，通过 `Scripts/N60-Pro-237.py --dae-doona` 替换应用集合。新变体不包含 daed 或 LuCI 的 dae 配置编辑器，配置统一由 doona 管理。
+- 复用保留的 `Config/N60-PRO-237-DAED.txt` 设备/无线种子，通过 `Scripts/N60-Pro-237.py --dae-doona` 替换应用集合。新变体不包含 daed 或 LuCI 的 dae 配置编辑器，配置统一由 doona 管理。
 - 默认不启动 dae。在 LuCI「服务 → dae」查看状态、启动/停止/重启、设置开机启动、打开 doona 和查看 token。首次手动启动才生成设备独立 token。开机启动设置保存于 `/etc/config/dae`，与手动启停独立，并保留到升级备份中。底层 rc.d 链接保持启用，由 init 的 `boot()` 检查 UCI 开关。
 - doona 默认地址为 `http://路由器LAN地址:9527/ui/`，仅在 dae 运行时可访问。也可通过 SSH 查看 `/etc/dae/api.dae` 中的 token。沿用默认防火墙，不添加 WAN 放行规则；API 监听 IPv4。
 - LuCI 页面提供「运行日志」及刷新按钮，显示系统日志中最近 200 行 dae 记录，包含配置校验失败信息和 procd 收集的运行输出。日志位于内存，重启后不保留。

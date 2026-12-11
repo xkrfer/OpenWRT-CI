@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-name: N60-PRO-237-DAED
+name: N60-PRO-237-NIKKI
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: n60-pro-237-daed-${{github.ref}}
+  group: n60-pro-237-nikki-${{github.ref}}
   cancel-in-progress: false
 
 env:
@@ -51,14 +51,18 @@ jobs:
           path: |
             wrt/dl
             wrt/.ccache
-          key: n60-pro-237-daed-v1-${{runner.os}}-${{github.run_id}}-${{github.run_attempt}}
-          restore-keys: n60-pro-237-daed-v1-${{runner.os}}-
+          key: n60-pro-237-nikki-v1-${{runner.os}}-${{github.run_id}}-${{github.run_attempt}}
+          restore-keys: n60-pro-237-nikki-v1-${{runner.os}}-
 
       - name: Update Feeds
         working-directory: wrt
         run: |
+          echo 'src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main' >> feeds.conf.default
+          echo 'src-git maofan https://github.com/xkrfer/luci-theme-maofan.git;main' >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+          ./scripts/feeds install -f -p nikki -a
+          ./scripts/feeds install -f -p maofan luci-theme-maofan
           for feed in feeds/*; do
             if [[ -e "$feed/.git" ]]; then
               printf '%s ' "$feed" >> ../output/source-revisions.txt
@@ -66,10 +70,18 @@ jobs:
             fi
           done
 
-      - name: Configure High Power and daed
+      - name: Configure High Power and Nikki
         working-directory: wrt
         run: |
-          python3 ../Scripts/N60-Pro-237.py ../Config/N60-PRO-237-DAED.txt
+          python3 ../Scripts/N60-Pro-237.py ../Config/N60-PRO-237-NIKKI.txt
+          mkdir -p files/etc/uci-defaults
+          cat > files/etc/uci-defaults/99-zz-maofan-theme <<'EOF'
+          #!/bin/sh
+          uci set luci.main.mediaurlbase='/luci-static/maofan'
+          uci commit luci
+          exit 0
+          EOF
+          chmod +x files/etc/uci-defaults/99-zz-maofan-theme
           make defconfig
           cp .config ../output/full.config
           ./scripts/diffconfig.sh > ../output/diff.config
@@ -102,17 +114,19 @@ jobs:
           if len(manifests) != 1:
               raise SystemExit('Expected one single-device manifest')
           packages = {line.split()[0] for line in manifests[0].read_text().splitlines() if line.strip()}
-          required = {'daed', 'luci-app-daed', 'daed-geoip', 'daed-geosite', 'kmod-mt_wifi'}
+          required = {'nikki', 'luci-app-nikki', 'mihomo', 'kmod-mt_wifi', 'luci-theme-maofan'}
           forbidden = {'luci-app-store', 'luci-app-quickstart', 'dockerd', 'luci-app-dockerman',
                        'luci-app-openclash', 'luci-app-passwall', 'luci-app-passwall2',
-                       'luci-app-homeproxy', 'luci-app-nikki', 'kmod-mt7915e'}
+                       'luci-app-homeproxy', 'kmod-mt7915e', 'dae', 'daed',
+                       'dae-geoip', 'dae-geosite', 'daed-geoip', 'daed-geosite',
+                       'luci-app-dae', 'luci-app-daed', 'doona', 'luci-app-dae-doona'}
           if required - packages or forbidden & packages:
               raise SystemExit(f'Manifest mismatch: missing={required-packages}, unexpected={forbidden&packages}')
           image = images[0]
           # Conservative guard, not a substitute for checking the actual UBI layout.
           if image.stat().st_size > 96 * 1024 * 1024:
               raise SystemExit('Image exceeds conservative 96MiB budget for 128MB NAND')
-          destination = Path('output/netcore-n60-pro-237-daed-squashfs-sysupgrade.bin')
+          destination = Path('output/netcore-n60-pro-237-nikki-squashfs-sysupgrade.bin')
           shutil.copy2(image, destination)
           shutil.copy2(manifests[0], 'output/firmware.manifest')
           Path('output/SHA256SUMS').write_text(f'{hashlib.sha256(destination.read_bytes()).hexdigest()}  {destination.name}\n')
@@ -121,7 +135,7 @@ jobs:
       - name: Upload Firmware or Test Configuration
         uses: actions/upload-artifact@v4
         with:
-          name: N60-PRO-237-DAED-${{inputs.TEST && 'config' || 'firmware'}}-${{github.run_number}}
+          name: N60-PRO-237-NIKKI-${{inputs.TEST && 'config' || 'firmware'}}-${{github.run_number}}
           path: output/
           if-no-files-found: error
 
@@ -131,9 +145,9 @@ jobs:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
           GH_REPO: ${{github.repository}}
         run: |
-          TAG="N60-PRO-237-DAED-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          TAG="N60-PRO-237-NIKKI-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           cat > release-notes.md <<EOF
-          磊科 N60 Pro 原版（512MB RAM / 128MB NAND）：237 高功率无线配置 + daed，不含 iStore。
+          磊科 N60 Pro 原版（512MB RAM / 128MB NAND）：237 高功率无线配置 + Nikki，不含 iStore。
 
           包含固件、SHA256 校验和、软件包 manifest、最终配置和源码提交记录。
           编译与产物检查已通过；尚未实机验证，刷写前须核对 U-Boot 和分区布局。
@@ -147,7 +161,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: N60-PRO-237-DAED-diagnostics-${{github.run_number}}
+          name: N60-PRO-237-NIKKI-diagnostics-${{github.run_number}}
           path: |
             build.log
             output/
