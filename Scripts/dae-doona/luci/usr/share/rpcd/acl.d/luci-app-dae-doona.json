@@ -10,7 +10,8 @@
       },
       "file": {
         "/etc/dae/api.dae": [ "read" ],
-        "/usr/libexec/dae-doona-log": [ "exec" ]
+        "/usr/libexec/dae-doona-log": [ "exec" ],
+        "/usr/libexec/dae-doona-setboot": [ "exec" ]
       }
     },
     "write": {

@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=dae-doona-fork
 include $(CURDIR)/versions.mk
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 PKG_LICENSE:=AGPL-3.0-only
 PKG_FLAGS:=nonshared
 
@@ -83,6 +83,7 @@ define Package/luci-app-dae-doona/install
 	$(CP) $(CURDIR)/luci/. $(1)/
 	$(INSTALL_DIR) $(1)/usr/libexec
 	$(INSTALL_BIN) $(CURDIR)/dae-doona-log $(1)/usr/libexec/dae-doona-log
+	$(INSTALL_BIN) $(CURDIR)/dae-doona-setboot $(1)/usr/libexec/dae-doona-setboot
 endef
 
 define Package/dae-geoip/install

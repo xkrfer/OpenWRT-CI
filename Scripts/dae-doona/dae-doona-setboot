@@ -1,0 +1,22 @@
+#!/bin/sh
+# Apply the persistent boot preference for dae.
+#
+# Kept as a root helper because a LuCI session is not granted generic UCI
+# commit access: calling uci/commit over RPC returns "Access denied" even for
+# an administrator, so the page would report a false failure.
+
+case "$1" in
+	0|1) ;;
+	*)
+		echo "usage: $0 0|1" >&2
+		exit 2
+		;;
+esac
+
+uci -q set dae.config.enabled="$1" || exit 1
+uci -q commit dae || exit 1
+
+# rc.d stays enabled so the init script's boot() can honour the UCI flag.
+/etc/init.d/dae enable >/dev/null 2>&1 || exit 1
+
+exit 0

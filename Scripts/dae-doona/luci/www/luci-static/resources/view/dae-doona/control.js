@@ -14,15 +14,15 @@ var initAction = rpc.declare({
 var getBoot = rpc.declare({
     object: 'uci', method: 'get', params: ['config', 'section', 'option'], expect: {'': {}}
 });
-var setBoot = rpc.declare({
-    object: 'uci', method: 'set', params: ['config', 'section', 'values']
-});
-var commitBoot = rpc.declare({
-    object: 'uci', method: 'commit', params: ['config']
-});
 var getLan = rpc.declare({
     object: 'network.interface.lan', method: 'status', expect: {'': {}}
 });
+
+// Setboot helper keeps UCI writes inside a root helper. The LuCI session is not
+// granted broad UCI commit access, so calling uci/commit over RPC fails with
+// "Access denied" even for an administrator.
+var SETBOOT = '/usr/libexec/dae-doona-setboot';
+var LOGHELPER = '/usr/libexec/dae-doona-log';
 
 return view.extend({
     load: function() {
@@ -42,20 +42,21 @@ return view.extend({
     },
 
     handleAction: function(action) {
-        return initAction('dae', action).then(L.bind(function(result) {
-            if (result !== 0)
-                throw new Error('操作失败，请检查系统日志中的 dae 记录');
+        // rc/init replies with an empty result on success, so only the promise
+        // rejection signals a failure.
+        return initAction('dae', action).then(L.bind(function() {
             return Promise.all([this.refreshStatus(), this.refreshLogs()]);
         }, this)).catch(function(error) {
-            ui.addNotification(null, E('p', error.message), 'error');
+            ui.addNotification(null, E('p', '操作失败：' + (error.message || error)), 'error');
         });
     },
 
     refreshLogs: function() {
-        return fs.exec('/usr/libexec/dae-doona-log', []).then(L.bind(function(result) {
+        return fs.exec(LOGHELPER, []).then(L.bind(function(result) {
             if (result.code !== 0)
-                throw new Error(result.stderr || '日志读取失败');
-            this.logs.value = result.stdout || '暂无 dae 日志。请启动服务后刷新。';
+                throw new Error((result.stderr || '').trim() || '日志读取失败');
+            var out = (result.stdout || '').replace(/\s+$/, '');
+            this.logs.value = out || '暂无 dae 日志。请启动服务后刷新。';
             this.logs.scrollTop = this.logs.scrollHeight;
         }, this)).catch(function(error) {
             ui.addNotification(null, E('p', error.message), 'error');
@@ -64,15 +65,9 @@ return view.extend({
 
     saveBoot: function() {
         var enabled = this.boot.checked ? '1' : '0';
-        return setBoot('dae', 'config', {enabled: enabled}).then(function(result) {
-            if (result !== 0) throw new Error('保存失败');
-            return commitBoot('dae');
-        }).then(function(result) {
-            if (result !== 0) throw new Error('提交失败');
-            // rc.d must remain enabled so boot() can check the UCI preference.
-            return initAction('dae', 'enable');
-        }).then(function(result) {
-            if (result !== 0) throw new Error('更新启动项失败');
+        return fs.exec(SETBOOT, [enabled]).then(function(result) {
+            if (result.code !== 0)
+                throw new Error((result.stderr || '').trim() || '保存开机设置失败');
             ui.addNotification(null, E('p', '已保存开机启动设置，不改变当前运行状态。'), 'info');
         }).catch(function(error) {
             ui.addNotification(null, E('p', error.message), 'error');
@@ -94,7 +89,9 @@ return view.extend({
     },
 
     render: function(data) {
-        var readonly = !L.hasViewPermission();
+        // hasViewPermission() returns null before the view specification is
+        // applied; only an explicit false should disable the controls.
+        var readonly = (L.hasViewPermission() === false);
         var addresses = data[1]['ipv4-address'] || [];
         var host = addresses.length ? addresses[0].address : window.location.hostname;
         var url = 'http://' + host + ':9527/ui/';
@@ -104,7 +101,7 @@ return view.extend({
             style: 'width:100%;font-family:monospace', 'aria-label': 'dae 运行日志'
         });
         this.logs.value = '点击“刷新日志”查看最近 200 行。';
-        this.boot = E('input', {type: 'checkbox', disabled: readonly});
+        this.boot = E('input', {type: 'checkbox', disabled: readonly || null});
         this.boot.checked = /^(1|on|true|yes|enabled)$/.test(data[0].value || '0');
         this.openButton = E('button', {
             class: 'btn cbi-button-action', disabled: true,
@@ -112,7 +109,7 @@ return view.extend({
         }, '打开 doona');
         var controls = ['start', 'stop', 'restart'].map(function(action, index) {
             return E('button', {
-                class: 'btn cbi-button-action', disabled: readonly,
+                class: 'btn cbi-button-action', disabled: readonly || null,
                 click: ui.createHandlerFn(this, 'handleAction', action)
             }, ['启动', '停止', '重启'][index]);
         }, this);
@@ -121,16 +118,22 @@ return view.extend({
             E('h2', {}, 'dae + doona'),
             E('p', {}, '默认不启动。启动/停止控制当前运行状态；开机启动开关只影响下次开机。'),
             E('p', {}, ['运行状态：', this.status]),
-            E('div', {class: 'cbi-section'}, controls),
             E('div', {class: 'cbi-section'}, [
-                E('label', {}, [this.boot, ' 开机启动']), ' ',
-                E('button', {class: 'btn cbi-button-save', disabled: readonly,
-                    click: ui.createHandlerFn(this, 'saveBoot')}, '保存开机设置')
+                E('div', {style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center'}, controls)
             ]),
             E('div', {class: 'cbi-section'}, [
-                this.openButton, ' ',
-                E('button', {class: 'btn', disabled: readonly,
-                    click: ui.createHandlerFn(this, 'showToken')}, '查看登录 token'),
+                E('div', {style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center'}, [
+                    E('label', {}, [this.boot, ' 开机启动']),
+                    E('button', {class: 'btn cbi-button-save', disabled: readonly || null,
+                        click: ui.createHandlerFn(this, 'saveBoot')}, '保存开机设置')
+                ])
+            ]),
+            E('div', {class: 'cbi-section'}, [
+                E('div', {style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center'}, [
+                    this.openButton,
+                    E('button', {class: 'btn',
+                        click: ui.createHandlerFn(this, 'showToken')}, '查看登录 token')
+                ]),
                 E('p', {}, '节点、订阅、DNS 和分流规则在 doona 中配置。停止 dae 后，doona 也不可访问。'),
                 E('p', {}, '面板默认端口为 9527；若手动修改 API 监听地址或端口，请使用修改后的地址。')
             ]),
