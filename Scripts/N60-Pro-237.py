@@ -37,7 +37,8 @@ else:
         'daed' in key or key.startswith(('KERNEL_', 'BPF_TOOLCHAIN_'))
         or key in ('PACKAGE_kmod-sched-bpf', 'PACKAGE_kmod-xdp-sockets-diag')
     )) + ('PACKAGE_nikki', 'PACKAGE_luci-app-nikki', 'PACKAGE_mihomo-meta',
-          'PACKAGE_luci-theme-maofan')
+          'PACKAGE_luci-theme-maofan', 'PACKAGE_luci-app-maofan',
+          'PACKAGE_maofan-data', 'PACKAGE_maofan-stun', 'PACKAGE_nlbwmon')
     FORBIDDEN = tuple(name for name in FORBIDDEN if name != 'luci-app-nikki') + (
         'dae', 'daed', 'dae-geoip', 'dae-geosite', 'daed-geoip', 'daed-geosite',
         'luci-app-dae', 'luci-app-daed', 'doona', 'luci-app-dae-doona',
