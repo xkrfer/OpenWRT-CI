@@ -242,35 +242,6 @@ jobs:
             exit 1
           fi
 
-          if [[ "$WRT_VARIANT" == "dae" ]]; then
-            DAE_REQUIRED_OPTIONS=(
-              CONFIG_PACKAGE_luci-app-daed
-              CONFIG_PACKAGE_daed
-              CONFIG_DEVEL
-              CONFIG_KERNEL_DEBUG_INFO
-              CONFIG_KERNEL_DEBUG_INFO_BTF
-              CONFIG_KERNEL_CGROUPS
-              CONFIG_KERNEL_CGROUP_BPF
-              CONFIG_KERNEL_BPF_EVENTS
-              CONFIG_BPF_TOOLCHAIN_HOST
-              CONFIG_KERNEL_XDP_SOCKETS
-              CONFIG_PACKAGE_kmod-xdp-sockets-diag
-              CONFIG_DAED_USE_KERNEL_BTF
-            )
-
-            for OPTION in "${DAE_REQUIRED_OPTIONS[@]}"; do
-              if ! grep -qx "$OPTION=y" .config; then
-                echo "dae required option was removed by defconfig: $OPTION" >&2
-                exit 1
-              fi
-            done
-
-            if grep -qx 'CONFIG_KERNEL_DEBUG_INFO_REDUCED=y' .config; then
-              echo "dae requires full kernel debug information for integrated BTF." >&2
-              exit 1
-            fi
-          fi
-
           make clean -j$(nproc)
 
       - name: Download Packages
@@ -281,8 +252,8 @@ jobs:
           make download -j$(nproc)
 
       - name: Save Source Download Cache
-        #三份变体共享同一份 dl，只由 dae 变体写入，避免并发抢占同一个 key
-        if: env.WRT_TEST != 'true' && matrix.variant == 'dae' && steps.restore-download-cache.outputs.cache-hit != 'true'
+        #两个变体共享同一份 dl，只由 Nikki 变体写入，避免并发抢占同一个 key
+        if: env.WRT_TEST != 'true' && matrix.variant == 'nikki' && steps.restore-download-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           key: ${{env.WRT_CONFIG}}-${{env.WRT_INFO}}-dl-${{env.WRT_HASH}}
@@ -349,7 +320,7 @@ jobs:
           retention-days: 1
 
       - name: Save Shared Toolchain Cache
-        if: env.WRT_TEST != 'true' && matrix.variant == 'dae' && steps.restore-toolchain-cache.outputs.cache-hit != 'true'
+        if: env.WRT_TEST != 'true' && matrix.variant == 'nikki' && steps.restore-toolchain-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           key: ${{env.WRT_CONFIG}}-${{env.WRT_INFO}}-toolchain-${{env.WRT_HASH}}
@@ -382,7 +353,7 @@ jobs:
           COMPILER_KEY="$WRT_CONFIG-$WRT_INFO-ccache-$WRT_VARIANT-$WRT_HASH"
           DOWNLOAD_KEY="$WRT_CONFIG-$WRT_INFO-dl-$WRT_HASH"
 
-          if [[ "$WRT_VARIANT" == "dae" ]]; then
+          if [[ "$WRT_VARIANT" == "nikki" ]]; then
             delete_old_caches "$WRT_CONFIG-$WRT_INFO-toolchain-" "$TOOLCHAIN_KEY"
             delete_old_caches "$WRT_CONFIG-$WRT_INFO-dl-" "$DOWNLOAD_KEY"
           fi

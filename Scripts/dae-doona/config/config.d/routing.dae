@@ -1,4 +1,0 @@
-# Direct routing until nodes and proxy rules are configured in doona.
-routing {
-    fallback: direct
-}

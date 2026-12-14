@@ -118,9 +118,7 @@ jobs:
                       'luci-theme-maofan', 'luci-app-maofan', 'maofan-data', 'maofan-stun', 'nlbwmon'}
           forbidden = {'luci-app-store', 'luci-app-quickstart', 'dockerd', 'luci-app-dockerman',
                        'luci-app-openclash', 'luci-app-passwall', 'luci-app-passwall2',
-                       'luci-app-homeproxy', 'kmod-mt7915e', 'dae', 'daed',
-                       'dae-geoip', 'dae-geosite', 'daed-geoip', 'daed-geosite',
-                       'luci-app-dae', 'luci-app-daed', 'doona', 'luci-app-dae-doona'}
+                       'luci-app-homeproxy', 'kmod-mt7915e'}
           if required - packages or forbidden & packages:
               raise SystemExit(f'Manifest mismatch: missing={required-packages}, unexpected={forbidden&packages}')
           image = images[0]

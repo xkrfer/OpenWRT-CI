@@ -58,34 +58,6 @@ UPDATE_PACKAGE "theme-fluent" "LazuliKao/luci-theme-fluent" "main"
 
 UPDATE_PACKAGE "momo" "nikkinikki-org/OpenWrt-momo" "main"
 UPDATE_PACKAGE "nikki" "nikkinikki-org/OpenWrt-nikki" "main"
-UPDATE_PACKAGE "daed" "QiuSimons/luci-app-daed" "kix" "name" "luci-app-daed"
-
-# daed's frontend packageManager field currently requires pnpm 10. Its lockfile
-# also contains resolved catalog versions while package.json uses "catalog:",
-# so CI must refresh the lockfile in the temporary build tree. These failures
-# are otherwise masked upstream and later appear as an empty Go embed dir.
-DAED_MAKEFILE="./daed/daed/Makefile"
-if [ ! -f "$DAED_MAKEFILE" ]; then
-	echo "daed Makefile not found: $DAED_MAKEFILE" >&2
-	exit 1
-fi
-
-if ! grep -q 'npm install -g pnpm ;' "$DAED_MAKEFILE"; then
-	echo "daed pnpm install command changed; refusing to apply a stale patch" >&2
-	exit 1
-fi
-
-if ! grep -q '^[[:space:]]*pnpm install ;' "$DAED_MAKEFILE"; then
-	echo "daed frontend install command changed; refusing to apply a stale patch" >&2
-	exit 1
-fi
-
-sed -i \
-	-e 's/npm install -g pnpm ;/npm install -g pnpm@10.24.0 ;/' \
-	-e 's/pnpm install ;/pnpm install --no-frozen-lockfile ;/' \
-	-e '/define Build\/Prepare/,/endef/ s/^\t( \\/\t( set -e; \\/' \
-	"$DAED_MAKEFILE"
-
 UPDATE_PACKAGE "openclash" "vernesong/OpenClash" "dev" "pkg"
 UPDATE_PACKAGE "passwall" "Openwrt-Passwall/openwrt-passwall" "main" "pkg"
 UPDATE_PACKAGE "passwall2" "Openwrt-Passwall/openwrt-passwall2" "main" "pkg"

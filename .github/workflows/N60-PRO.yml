@@ -98,15 +98,6 @@ jobs:
           restore-keys: N60-PRO-VIKINGYFY-ccache-homeproxy-
           lookup-only: true
 
-      - name: Refresh dae Compiler Cache
-        if: steps.upstream-cache.outputs.cache-hit == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.FORCE)
-        uses: actions/cache/restore@v4
-        with:
-          path: ./wrt/.ccache
-          key: N60-PRO-VIKINGYFY-ccache-dae-${{steps.upstream.outputs.short_sha}}
-          restore-keys: N60-PRO-VIKINGYFY-ccache-dae-
-          lookup-only: true
-
       - name: Report Check Result
         env:
           CACHE_HIT: ${{steps.upstream-cache.outputs.cache-hit}}
@@ -151,8 +142,8 @@ jobs:
       WRT_SHA: ${{needs.check-upstream.outputs.sha}}
       #插件调整
       WRT_PACKAGE: ${{inputs.PACKAGE}}
-      #一次并行构建三种互斥代理固件
-      WRT_VARIANTS: '["nikki", "homeproxy", "dae"]'
+      #一次并行构建两种互斥代理固件
+      WRT_VARIANTS: '["nikki", "homeproxy"]'
       #仅输出配置文件
       WRT_TEST: ${{inputs.TEST}}
 
